@@ -283,31 +283,31 @@ span.ft.amt {
           <td style="text-align:center;color:#ccc;">—</td>
           <td style="text-align:center;color:#ccc;">—</td>
           <td><div class="il"><input type="checkbox" id="chkRent" checked><span><span class="inm">ค่าเช่า</span><span class="ien"> /Rent</span></span></div></td>
-          <td><input class="ft amt" id="rentAmt" type="number" placeholder="ใส่จำนวน" oninput="calcTotal()"></td>
+          <td><input class="ft amt" id="rentAmt" type="text" inputmode="numeric" placeholder="ใส่จำนวน" oninput="formatAmountInput(this)"></td>
         </tr>
         <tr class="r-meter">
           <td><input class="ft" id="waterPrev" type="number" placeholder="ใส่จำนวน"></td>
           <td><input class="ft" id="waterLast" type="number" placeholder="ใส่จำนวน"></td>
           <td><span class="ub" id="waterUnit">–</span></td>
           <td><div class="il"><input type="checkbox" id="chkWater" checked><span><span class="inm">ค่าน้ำ</span><span class="ien"> /Water</span><span class="isb">16 บาท/หน่วย</span></span></div></td>
-          <td><span class="ft amt" id="waterAmt" style="display:block;text-align:right;">0</span></td>
+          <td><span class="ft amt" id="waterAmt" data-val="0" style="display:block;text-align:right;">0</span></td>
         </tr>
         <tr class="r-meter">
           <td><input class="ft" id="elecPrev" type="number" placeholder="ใส่จำนวน"></td>
           <td><input class="ft" id="elecLast" type="number" placeholder="ใส่จำนวน"></td>
           <td><span class="ub" id="elecUnit">–</span></td>
           <td><div class="il"><input type="checkbox" id="chkElec" checked><span><span class="inm">ค่าไฟ</span><span class="ien"> /Electric</span><span class="isb">8 บาท/หน่วย</span></span></div></td>
-          <td><span class="ft amt" id="elecAmt" style="display:block;text-align:right;">0</span></td>
+          <td><span class="ft amt" id="elecAmt" data-val="0" style="display:block;text-align:right;">0</span></td>
         </tr>
         <tr class="r-svc">
           <td colspan="3" style="text-align:center;font-size:10px;color:var(--muted);font-style:italic;">เหมาจ่าย</td>
           <td><div class="il"><input type="checkbox" id="chkNet" checked><span><span class="inm">ค่าบริการส่วนกลาง</span><span class="ien"> /Common</span><span class="isb">(อินเตอร์เน็ต + ค่าขยะ)</span></span></div></td>
-          <td><input class="ft amt" id="netAmt" type="number" value="200" oninput="calcTotal()"></td>
+          <td><input class="ft amt" id="netAmt" type="text" inputmode="numeric" value="200" oninput="formatAmountInput(this)"></td>
         </tr>
         <tr class="r-fee">
           <td colspan="3" style="text-align:center;color:#ccc;">—</td>
           <td><div class="il"><input type="checkbox" id="chkFee"><span><span class="inm">ค่าปรับ</span><span class="ien"> /Fine</span></span></div></td>
-          <td><input class="ft amt" id="feeAmt" type="number" placeholder="–" oninput="calcTotal()"></td>
+          <td><input class="ft amt" id="feeAmt" type="text" inputmode="numeric" placeholder="–" oninput="formatAmountInput(this)"></td>
         </tr>
         <tr class="r-total">
           <td colspan="3" style="border:none;"></td>
@@ -340,7 +340,7 @@ span.ft.amt {
 </div>
 
 <!-- CONTROLS (bottom) -->
-<div style="text-align:center;font-size:10px;color:rgba(107,107,128,.5);letter-spacing:1px;margin-bottom:4px;">v1.2</div>
+<div style="text-align:center;font-size:10px;color:rgba(107,107,128,.5);letter-spacing:1px;margin-bottom:4px;">v1.5</div>
 <div class="controls">
   <button class="btn btn-reset" onclick="resetForm()">🔄 ล้างข้อมูล</button>
   <button class="btn btn-pdf"   onclick="doPrint()"    id="btnPDF">🖨️ พิมพ์</button>
@@ -362,11 +362,23 @@ function calcUnits(p,l,u){
   if(!pv&&!lv){el.textContent='–';el.style.color='var(--navy)';return;}
   if(lv>=pv){
     const d=lv-pv; el.textContent=d; el.style.color='var(--navy)';
-    if(u==='waterUnit') document.getElementById('waterAmt').textContent=(d*WATER_RATE).toLocaleString('th-TH');
-    else                document.getElementById('elecAmt').textContent =(d*ELEC_RATE).toLocaleString('th-TH');
+    if(u==='waterUnit'){
+      const amt=d*WATER_RATE;
+      const w=document.getElementById('waterAmt');
+      w.dataset.val=amt; w.textContent=amt.toLocaleString('th-TH');
+    } else {
+      const amt=d*ELEC_RATE;
+      const e=document.getElementById('elecAmt');
+      e.dataset.val=amt; e.textContent=amt.toLocaleString('th-TH');
+    }
   }else{el.textContent='⚠';el.style.color='#b92b2b';
-    if(u==='waterUnit') document.getElementById('waterAmt').textContent='0';
-    else                document.getElementById('elecAmt').textContent ='0';
+    if(u==='waterUnit'){
+      const w=document.getElementById('waterAmt');
+      w.dataset.val=0; w.textContent='0';
+    } else {
+      const e=document.getElementById('elecAmt');
+      e.dataset.val=0; e.textContent='0';
+    }
   }
   calcTotal();
 }
@@ -374,10 +386,30 @@ function calcUnits(p,l,u){
 ['elecPrev','elecLast'].forEach(id=>document.getElementById(id).addEventListener('input',()=>calcUnits('elecPrev','elecLast','elecUnit')));
 
 // ── TOTAL ──
+function formatAmountInput(el){
+  // Strip everything except digits and one decimal point
+  let raw = el.value.replace(/,/g,'').replace(/[^\d.]/g,'');
+  // Prevent multiple decimal points
+  const parts = raw.split('.');
+  if(parts.length>2) raw = parts[0]+'.'+parts.slice(1).join('');
+  if(raw===''){ el.value=''; calcTotal(); return; }
+  // Split integer / decimal for comma formatting
+  let [intPart, decPart] = raw.split('.');
+  intPart = intPart.replace(/^0+(?=\d)/,''); // remove leading zeros
+  const withCommas = intPart ? Number(intPart).toLocaleString('en-US') : '';
+  el.value = decPart!==undefined ? withCommas+'.'+decPart : withCommas;
+  // Move cursor to end (simplest, avoids jump issues)
+  el.setSelectionRange(el.value.length, el.value.length);
+  calcTotal();
+}
+
 function getAmt(id){
   const el=document.getElementById(id);
-  // span uses textContent, input uses value
-  return parseFloat(el.tagName==='SPAN'?el.textContent:el.value)||0;
+  if(el.tagName==='SPAN'){
+    return parseFloat(el.dataset.val)||0;
+  }
+  // Strip thousand-separator commas before parsing
+  return parseFloat((el.value||'').replace(/,/g,''))||0;
 }
 function calcTotal(){
   const rows=[['rentAmt','chkRent'],['waterAmt','chkWater'],['elecAmt','chkElec'],['netAmt','chkNet'],['feeAmt','chkFee']];
@@ -418,11 +450,12 @@ function toggleSig(){
 function resetForm(){
   if(!confirm('ล้างข้อมูลทั้งหมด?'))return;
   ['rentAmt','waterPrev','waterLast','elecPrev','elecLast','feeAmt','roomNo'].forEach(id=>document.getElementById(id).value='');
-  ['waterAmt','elecAmt'].forEach(id=>document.getElementById(id).textContent='0');
+  ['waterAmt','elecAmt'].forEach(id=>{const e=document.getElementById(id);e.textContent='0';e.dataset.val='0';});
   ['waterUnit','elecUnit'].forEach(id=>{document.getElementById(id).textContent='–';document.getElementById(id).style.color='var(--navy)';});
   ['chkRent','chkWater','chkElec','chkNet'].forEach(id=>document.getElementById(id).checked=true);
   document.getElementById('chkFee').checked=false;
-  document.getElementById('netAmt').value=200;
+  document.getElementById('netAmt').value='200';
+  formatAmountInput(document.getElementById('netAmt'));
   document.getElementById('totalAmt').textContent='200';
   document.getElementById('totalWords').textContent=bahtText(200);
   sigOn=false;
@@ -499,6 +532,7 @@ function setDefaults(){
   document.getElementById('period').value=months[now.getMonth()]+' '+yy;
 }
 setDefaults();
+formatAmountInput(document.getElementById('netAmt'));
 calcTotal();
 </script>
 </body>
