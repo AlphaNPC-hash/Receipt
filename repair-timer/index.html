@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0e1520">
+<meta name="description" content="แอปจับเวลางานซ่อมอุปกรณ์ ทำงานออฟไลน์ทั้งหมด ข้อมูลเก็บในเครื่องเท่านั้น">
+<title>จับเวลาซ่อม</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{
+  --bg:#0e1520;--surface:#141d2b;--surface2:#1b2636;--surface3:#20304a;
+  --border:#293851;--text:#eef2f7;--muted:#8a97ac;
+  --accent:#ff7a3d;--accent-dk:#e0651f;--green:#2ea043;--red:#e5484d;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{background:var(--bg);}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans Thai","Leelawadee UI",Sarabun,Roboto,sans-serif;
+  color:var(--text);min-height:100vh;padding-bottom:150px;
+  -webkit-tap-highlight-color:transparent;
+}
+.mono{font-family:"SF Mono",SFMono-Regular,Menlo,Consolas,"Roboto Mono",monospace;font-variant-numeric:tabular-nums;}
+
+/* ── topbar ── */
+.topbar{
+  position:sticky;top:0;z-index:120;display:flex;align-items:center;justify-content:space-between;
+  padding:14px 16px;background:rgba(14,21,32,.92);backdrop-filter:blur(8px);
+  border-bottom:1px solid var(--border);
+}
+.topbar h1{font-size:17px;font-weight:800;display:flex;align-items:center;gap:8px;}
+.icon-btn{
+  background:var(--surface2);border:1px solid var(--border);color:var(--text);
+  width:38px;height:38px;border-radius:10px;font-size:17px;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+}
+.icon-btn.danger{color:var(--red);}
+
+/* ── layout ── */
+.view{max-width:640px;margin:0 auto;padding:14px 14px 10px;}
+.view[hidden]{display:none;}
+
+.today-strip{
+  background:var(--surface);border:1px solid var(--border);border-radius:12px;
+  padding:12px 14px;margin-bottom:14px;font-size:13px;color:var(--muted);
+  display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;
+}
+.today-strip b{color:var(--text);font-size:14px;}
+
+.empty-msg{text-align:center;color:var(--muted);padding:50px 20px;font-size:14px;line-height:1.7;}
+
+/* ── case card ── */
+.case-card{
+  background:var(--surface2);border:1px solid var(--border);border-radius:16px;
+  padding:16px;margin-bottom:14px;box-shadow:0 4px 14px rgba(0,0,0,.25);
+}
+.case-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;}
+.case-device{font-size:15px;font-weight:800;word-break:break-word;}
+.chip{
+  display:inline-block;margin-top:6px;background:rgba(255,122,61,.14);color:var(--accent);
+  border:1px solid rgba(255,122,61,.4);border-radius:999px;padding:2px 11px;
+  font-size:12px;font-weight:700;
+}
+.chip.small{font-size:10.5px;padding:1px 9px;margin-top:0;}
+
+.timer-main{display:flex;align-items:center;gap:10px;margin:14px 0 10px;}
+.timer-display{font-size:32px;font-weight:800;letter-spacing:.5px;}
+.status-dot{width:10px;height:10px;border-radius:50%;background:var(--muted);flex-shrink:0;}
+.status-dot.running{background:var(--green);animation:pulse 1.6s infinite;}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.25}}
+
+.case-actions{display:flex;gap:8px;}
+.case-note{margin-top:10px;font-size:13px;color:var(--muted);background:var(--surface);border-radius:8px;padding:8px 10px;}
+
+.subtimers{margin-top:12px;padding-top:12px;border-top:1px dashed var(--border);}
+.subtimer{display:flex;align-items:center;gap:8px;padding:7px 0;}
+.subtimer .meta{flex:1;min-width:0;}
+.subtimer .timer-display{font-size:17px;}
+.subtimer .note{font-size:11px;color:var(--muted);margin-top:2px;}
+.sub-btn{
+  width:30px;height:30px;border-radius:8px;border:1px solid var(--border);
+  background:var(--surface);color:var(--text);font-size:13px;cursor:pointer;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;
+}
+.sub-btn.danger{color:var(--red);}
+.add-sub-btn{
+  width:100%;margin-top:6px;padding:9px;border-radius:10px;border:1px dashed var(--border);
+  background:transparent;color:var(--muted);font-size:12.5px;cursor:pointer;font-weight:600;
+}
+
+/* ── buttons ── */
+.btn{
+  flex:1;padding:12px 10px;border-radius:11px;border:none;font-size:13.5px;font-weight:700;
+  cursor:pointer;text-align:center;font-family:inherit;
+}
+.btn-primary{background:var(--accent);color:#1a0e05;}
+.btn-outline{background:transparent;border:1px solid var(--border);color:var(--text);}
+.btn-danger{background:rgba(229,72,77,.15);border:1px solid rgba(229,72,77,.5);color:var(--red);}
+
+/* ── fab + tabbar ── */
+.fab{
+  position:fixed;right:18px;bottom:84px;z-index:200;width:58px;height:58px;border-radius:50%;
+  background:var(--accent);color:#1a0e05;font-size:28px;font-weight:700;border:none;
+  box-shadow:0 6px 18px rgba(255,122,61,.45);cursor:pointer;
+}
+.fab[hidden]{display:none;}
+.tabbar{
+  position:fixed;left:0;right:0;bottom:0;z-index:150;display:flex;
+  background:rgba(20,29,43,.96);backdrop-filter:blur(8px);border-top:1px solid var(--border);
+  padding-bottom:env(safe-area-inset-bottom);
+}
+.tab{
+  flex:1;background:none;border:none;color:var(--muted);padding:10px 4px 12px;
+  font-size:11px;font-weight:700;cursor:pointer;display:flex;flex-direction:column;
+  align-items:center;gap:3px;font-family:inherit;
+}
+.tab span.ico{font-size:19px;}
+.tab.active{color:var(--accent);}
+.badge{
+  display:inline-block;background:var(--red);color:#fff;border-radius:999px;
+  font-size:10px;font-weight:800;padding:0 6px;line-height:15px;margin-left:3px;
+}
+
+/* ── history ── */
+.export-row{display:flex;gap:10px;margin-bottom:14px;}
+.date-group{margin-top:6px;}
+.date-group h3{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin:16px 0 8px;}
+.hist-card{background:var(--surface2);border:1px solid var(--border);border-radius:14px;padding:14px;margin-bottom:10px;}
+.hist-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;}
+.hist-dur{font-size:20px;font-weight:800;color:var(--accent);flex-shrink:0;}
+.hist-time{font-size:11.5px;color:var(--muted);margin-top:6px;}
+.hist-subs{font-size:11.5px;color:var(--muted);margin-top:5px;}
+.hist-note{font-size:12.5px;color:var(--muted);margin-top:6px;background:var(--surface);border-radius:8px;padding:7px 9px;}
+.hist-del{background:none;border:none;color:var(--muted);font-size:16px;cursor:pointer;padding:2px 6px;flex-shrink:0;}
+
+/* ── modal ── */
+.modal-backdrop{
+  position:fixed;inset:0;z-index:300;background:rgba(0,0,0,.62);
+  display:flex;align-items:flex-end;justify-content:center;padding:0;
+}
+.modal-backdrop[hidden]{display:none;}
+.modal{
+  background:var(--surface2);border:1px solid var(--border);border-radius:20px 20px 0 0;
+  padding:20px 18px calc(20px + env(safe-area-inset-bottom));width:100%;max-width:480px;
+  max-height:88vh;overflow-y:auto;
+}
+@media(min-width:560px){
+  .modal-backdrop{align-items:center;}
+  .modal{border-radius:18px;}
+}
+.modal h2{font-size:17px;font-weight:800;margin-bottom:14px;}
+.modal label{display:block;font-size:12px;color:var(--muted);font-weight:700;margin:12px 0 5px;}
+.modal input[type=text],.modal textarea{
+  width:100%;background:var(--bg);border:1px solid var(--border);border-radius:10px;
+  padding:11px 12px;color:var(--text);font-size:15px;font-family:inherit;outline:none;
+}
+.modal input[type=text]:focus,.modal textarea:focus{border-color:var(--accent);}
+.modal input.invalid{border-color:var(--red);}
+.modal textarea{resize:vertical;}
+.chips{display:flex;flex-wrap:wrap;gap:8px;}
+.chip-opt{
+  background:var(--bg);border:1px solid var(--border);color:var(--text);
+  padding:8px 14px;border-radius:999px;font-size:13px;cursor:pointer;font-family:inherit;
+}
+.chip-opt.selected{background:var(--accent);border-color:var(--accent);color:#1a0e05;font-weight:800;}
+.chip-opt.chip-custom{border-style:dashed;}
+.custom-part-row{margin-top:8px;}
+.modal-actions{display:flex;gap:10px;margin-top:20px;}
+
+.preset-list{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;}
+.preset-chip{
+  display:inline-flex;align-items:center;gap:7px;background:var(--bg);
+  border:1px solid var(--border);border-radius:999px;padding:6px 8px 6px 13px;font-size:13px;
+}
+.preset-chip button{background:none;border:none;color:var(--red);font-size:15px;cursor:pointer;line-height:1;padding:2px;}
+.add-preset-row{display:flex;gap:8px;}
+.add-preset-row input{flex:1;}
+.add-preset-row .btn{flex:0 0 auto;padding:11px 16px;}
+
+/* ── print report (hidden on screen) ── */
+#printReport{display:none;}
+#printReport table{width:100%;border-collapse:collapse;font-size:12px;margin-top:14px;}
+#printReport th,#printReport td{border:1px solid #999;padding:6px 8px;text-align:left;}
+#printReport th{background:#eee;}
+#printReport h1{font-size:20px;}
+#printReport .print-meta{color:#555;font-size:12px;margin-top:4px;}
+
+@media print{
+  body *{visibility:hidden;}
+  #printReport,#printReport *{visibility:visible;}
+  #printReport{display:block;position:absolute;left:0;top:0;width:100%;color:#111;background:#fff;padding:0;}
+  .tabbar,.fab{display:none!important;}
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <h1>⏱ จับเวลาซ่อม</h1>
+  <button class="icon-btn" id="btnSettings" title="จัดการชิ้นส่วน">⚙️</button>
+</header>
+
+<main id="viewActive" class="view">
+  <div class="today-strip" id="activeSummary"></div>
+  <div id="activeList"></div>
+  <p id="activeEmpty" class="empty-msg" hidden>ยังไม่มีงานที่กำลังทำ<br>กดปุ่ม + ด้านล่างเพื่อเริ่มจับเวลา</p>
+</main>
+
+<main id="viewHistory" class="view" hidden>
+  <div class="today-strip" id="historySummary"></div>
+  <div class="export-row">
+    <button class="btn btn-outline" id="btnExportCsv">⬇️ ส่งออก CSV</button>
+    <button class="btn btn-outline" id="btnPrintReport">🖨️ พิมพ์รายงาน</button>
+  </div>
+  <div id="historyList"></div>
+  <p id="historyEmpty" class="empty-msg" hidden>ยังไม่มีประวัติงานที่เสร็จแล้ว</p>
+</main>
+
+<button class="fab" id="btnNewCase" title="เริ่มงานใหม่">+</button>
+
+<nav class="tabbar">
+  <button class="tab active" data-view="active"><span class="ico">⏱</span>กำลังทำงาน<span class="badge" id="activeBadge" hidden></span></button>
+  <button class="tab" data-view="history"><span class="ico">📋</span>ประวัติ</button>
+</nav>
+
+<!-- New case modal -->
+<div class="modal-backdrop" id="modalNewCase" hidden>
+  <div class="modal">
+    <h2>เริ่มงานใหม่</h2>
+    <label>ชื่ออุปกรณ์ / เครื่อง</label>
+    <input type="text" id="newDevice" placeholder="เช่น iPhone 12 - คุณเอ" maxlength="60">
+    <label>ชิ้นส่วนที่เปลี่ยน/ซ่อม</label>
+    <div class="chips" id="newPartChips"></div>
+    <div class="custom-part-row" id="newPartCustomRow" hidden>
+      <input type="text" id="newPartCustom" placeholder="พิมพ์ชื่อชิ้นส่วน" maxlength="30">
+    </div>
+    <label>หมายเหตุ (ถ้ามี)</label>
+    <textarea id="newNote" rows="2" maxlength="200"></textarea>
+    <div class="modal-actions">
+      <button class="btn btn-outline" id="newCancel">ยกเลิก</button>
+      <button class="btn btn-primary" id="newStart">▶ เริ่มจับเวลา</button>
+    </div>
+  </div>
+</div>
+
+<!-- Subtimer modal -->
+<div class="modal-backdrop" id="modalSubtimer" hidden>
+  <div class="modal">
+    <h2>เพิ่มชิ้นส่วน/ปัญหาที่พบ</h2>
+    <label>ชิ้นส่วนที่เจอเพิ่ม</label>
+    <div class="chips" id="subPartChips"></div>
+    <div class="custom-part-row" id="subPartCustomRow" hidden>
+      <input type="text" id="subPartCustom" placeholder="พิมพ์ชื่อชิ้นส่วน" maxlength="30">
+    </div>
+    <label>หมายเหตุ (ถ้ามี)</label>
+    <textarea id="subNote" rows="2" maxlength="200"></textarea>
+    <div class="modal-actions">
+      <button class="btn btn-outline" id="subCancel">ยกเลิก</button>
+      <button class="btn btn-primary" id="subStart">▶ เริ่มจับเวลาเพิ่ม</button>
+    </div>
+  </div>
+</div>
+
+<!-- Settings modal -->
+<div class="modal-backdrop" id="modalSettings" hidden>
+  <div class="modal">
+    <h2>จัดการชิ้นส่วน</h2>
+    <div class="preset-list" id="presetList"></div>
+    <div class="add-preset-row">
+      <input type="text" id="newPresetInput" placeholder="เพิ่มชิ้นส่วนใหม่" maxlength="30">
+      <button class="btn btn-primary" id="addPresetBtn">+ เพิ่ม</button>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" id="settingsClose">ปิด</button>
+    </div>
+  </div>
+</div>
+
+<div id="printReport"></div>
+
+<script>
+(function(){
+'use strict';
+
+var STORAGE_KEY = 'repairTimerState_v1';
+var DEFAULT_PARTS = ['Display','Battery','Camera','Back Glass','Enclosure','Front Camera'];
+
+function loadState(){
+  var s = null;
+  try{
+    var raw = localStorage.getItem(STORAGE_KEY);
+    if(raw) s = JSON.parse(raw);
+  }catch(e){}
+  if(!s || typeof s !== 'object') s = {};
+  if(!Array.isArray(s.partPresets) || !s.partPresets.length) s.partPresets = DEFAULT_PARTS.slice();
+  if(!Array.isArray(s.cases)) s.cases = [];
+  if(!Array.isArray(s.history)) s.history = [];
+  return s;
+}
+var state = loadState();
+function save(){
+  try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+  catch(e){ /* storage full/unavailable — data stays in memory for this session */ }
+}
+
+function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,8); }
+function now(){ return Date.now(); }
+function esc(v){
+  return String(v==null?'':v).replace(/[&<>"']/g, function(c){
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+  });
+}
+function closeSeg(segs){ var last = segs[segs.length-1]; if(last && last.end===null) last.end = now(); }
+function openSeg(segs){ segs.push({start: now(), end: null}); }
+function elapsedMs(segs){
+  var t = 0;
+  for(var i=0;i<segs.length;i++){ var s = segs[i]; t += (s.end==null ? now() : s.end) - s.start; }
+  return t;
+}
+function fmt(ms){
+  var sec = Math.max(0, Math.floor(ms/1000));
+  var h = Math.floor(sec/3600); sec -= h*3600;
+  var m = Math.floor(sec/60); sec -= m*60;
+  return String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')+':'+String(sec).padStart(2,'0');
+}
+function thDate(ts){ return new Date(ts).toLocaleDateString('th-TH',{year:'numeric',month:'short',day:'numeric'}); }
+function thTime(ts){ return new Date(ts).toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'}); }
+function thDateTime(ts){ return thDate(ts)+' '+thTime(ts); }
+function sameDay(a,b){ var da=new Date(a), db=new Date(b); return da.toDateString()===db.toDateString(); }
+
+/* ── case / subtimer mutations ── */
+function createCase(device, part, note){
+  state.cases.push({
+    id: uid(), device: device, part: part, note: note,
+    createdAt: now(), status: 'running',
+    segments: [{start: now(), end: null}],
+    subtimers: []
+  });
+  save(); render();
+}
+function pauseCase(c){ closeSeg(c.segments); c.status='paused'; save(); renderActive(); }
+function resumeCase(c){ openSeg(c.segments); c.status='running'; save(); renderActive(); }
+function finishCase(c){
+  closeSeg(c.segments); c.status='done'; c.finishedAt = now();
+  c.subtimers.forEach(function(s){ if(s.status!=='done'){ closeSeg(s.segments); s.status='done'; } });
+  state.cases = state.cases.filter(function(x){ return x.id!==c.id; });
+  state.history.unshift(c);
+  save(); render();
+}
+function cancelCase(id){
+  if(!confirm('ยกเลิกงานนี้? เวลาที่จับไว้จะหายไปทั้งหมด')) return;
+  state.cases = state.cases.filter(function(c){ return c.id!==id; });
+  save(); render();
+}
+function addSubtimer(c, part, note){
+  c.subtimers.push({ id: uid(), part: part, note: note, status: 'running', segments: [{start: now(), end: null}] });
+  save(); renderActive();
+}
+function pauseSub(s){ closeSeg(s.segments); s.status='paused'; save(); renderActive(); }
+function resumeSub(s){ openSeg(s.segments); s.status='running'; save(); renderActive(); }
+function finishSub(s){ closeSeg(s.segments); s.status='done'; save(); renderActive(); }
+function cancelSub(c, subId){
+  if(!confirm('ลบตัวจับเวลาซ้อนนี้?')) return;
+  c.subtimers = c.subtimers.filter(function(s){ return s.id!==subId; });
+  save(); renderActive();
+}
+function deleteHistory(id){
+  if(!confirm('ลบประวัติงานนี้ถาวร?')) return;
+  state.history = state.history.filter(function(c){ return c.id!==id; });
+  save(); renderHistory();
+}
+
+/* ── rendering ── */
+function renderCaseCard(c){
+  var running = c.status === 'running';
+  var mainBtns = running
+    ? '<button class="btn btn-outline" data-action="pause">⏸ พัก</button>'
+    : '<button class="btn btn-outline" data-action="resume">▶ ทำต่อ</button>';
+  mainBtns += '<button class="btn btn-primary" data-action="finish">✅ เสร็จงาน</button>';
+
+  var subsHtml = c.subtimers.map(function(s){
+    var dur = fmt(elapsedMs(s.segments));
+    var ctrls;
+    if(s.status==='running'){
+      ctrls = '<button class="sub-btn" data-action="sub-pause">⏸</button>'+
+              '<button class="sub-btn" data-action="sub-finish">✅</button>'+
+              '<button class="sub-btn danger" data-action="sub-cancel">✕</button>';
+    } else if(s.status==='paused'){
+      ctrls = '<button class="sub-btn" data-action="sub-resume">▶</button>'+
+              '<button class="sub-btn" data-action="sub-finish">✅</button>'+
+              '<button class="sub-btn danger" data-action="sub-cancel">✕</button>';
+    } else {
+      ctrls = '<span style="font-size:12px;color:var(--muted)">✓ เสร็จ</span>';
+    }
+    return '<div class="subtimer" data-sub-id="'+s.id+'">'+
+      '<div class="meta"><span class="chip small">'+esc(s.part)+'</span> '+
+      '<span class="timer-display mono">'+dur+'</span>'+
+      (s.note ? '<div class="note">'+esc(s.note)+'</div>' : '')+
+      '</div>'+ctrls+
+    '</div>';
+  }).join('');
+
+  return '<div class="case-card" data-id="'+c.id+'">'+
+    '<div class="case-head">'+
+      '<div><div class="case-device">'+esc(c.device)+'</div><span class="chip">'+esc(c.part)+'</span></div>'+
+      '<button class="icon-btn danger" data-action="cancel" title="ยกเลิกงาน">🗑</button>'+
+    '</div>'+
+    '<div class="timer-main"><span class="status-dot '+(running?'running':'')+'"></span>'+
+      '<span class="timer-display mono">'+fmt(elapsedMs(c.segments))+'</span></div>'+
+    (c.note ? '<div class="case-note">'+esc(c.note)+'</div>' : '')+
+    '<div class="case-actions">'+mainBtns+'</div>'+
+    '<div class="subtimers">'+subsHtml+
+      '<button class="add-sub-btn" data-action="add-sub">+ เพิ่มชิ้นส่วน/ปัญหาที่พบ</button>'+
+    '</div>'+
+  '</div>';
+}
+
+function renderActive(){
+  var list = document.getElementById('activeList');
+  var empty = document.getElementById('activeEmpty');
+  if(!state.cases.length){
+    list.innerHTML=''; empty.hidden=false;
+  } else {
+    empty.hidden = true;
+    list.innerHTML = state.cases.map(renderCaseCard).join('');
+  }
+  var badge = document.getElementById('activeBadge');
+  if(state.cases.length){ badge.hidden=false; badge.textContent = state.cases.length; }
+  else badge.hidden = true;
+
+  var totalMs = 0;
+  state.cases.forEach(function(c){ totalMs += elapsedMs(c.segments); });
+  document.getElementById('activeSummary').innerHTML =
+    '<span>กำลังทำงาน <b>'+state.cases.length+'</b> เคส</span><span>รวมเวลาสะสม <b class="mono">'+fmt(totalMs)+'</b></span>';
+}
+
+function renderHistoryCard(c){
+  var dur = fmt(elapsedMs(c.segments));
+  var subs = c.subtimers.map(function(s){ return esc(s.part)+' '+fmt(elapsedMs(s.segments)); }).join(' · ');
+  return '<div class="hist-card" data-id="'+c.id+'">'+
+    '<div class="hist-head">'+
+      '<div><div class="case-device">'+esc(c.device)+'</div><span class="chip">'+esc(c.part)+'</span></div>'+
+      '<div style="text-align:right"><div class="hist-dur mono">'+dur+'</div>'+
+      '<button class="hist-del" data-action="del-history" title="ลบ">🗑</button></div>'+
+    '</div>'+
+    '<div class="hist-time">'+thTime(c.segments[0].start)+' – '+thTime(c.finishedAt)+' · '+thDate(c.finishedAt)+'</div>'+
+    (subs ? '<div class="hist-subs">ชิ้นส่วนเสริม: '+subs+'</div>' : '')+
+    (c.note ? '<div class="hist-note">'+esc(c.note)+'</div>' : '')+
+  '</div>';
+}
+
+function renderHistory(){
+  var list = document.getElementById('historyList');
+  var empty = document.getElementById('historyEmpty');
+  if(!state.history.length){
+    list.innerHTML=''; empty.hidden=false;
+  } else {
+    empty.hidden = true;
+    var groups = [];
+    var map = {};
+    state.history.forEach(function(c){
+      var key = thDate(c.finishedAt);
+      if(!map[key]){ map[key] = []; groups.push(key); }
+      map[key].push(c);
+    });
+    list.innerHTML = groups.map(function(key){
+      return '<div class="date-group"><h3>'+key+'</h3>'+map[key].map(renderHistoryCard).join('')+'</div>';
+    }).join('');
+  }
+  var todayItems = state.history.filter(function(c){ return sameDay(c.finishedAt, now()); });
+  var todayMs = 0;
+  todayItems.forEach(function(c){ todayMs += elapsedMs(c.segments); });
+  document.getElementById('historySummary').innerHTML =
+    '<span>วันนี้ <b>'+todayItems.length+'</b> งาน · รวม <b class="mono">'+fmt(todayMs)+'</b></span>'+
+    '<span>ทั้งหมด <b>'+state.history.length+'</b> งาน</span>';
+}
+
+function render(){ renderActive(); renderHistory(); }
+
+/* ── chip picker helper ── */
+function renderPartChips(container){
+  container.innerHTML = state.partPresets.map(function(p){
+    return '<button type="button" class="chip-opt" data-part="'+esc(p)+'">'+esc(p)+'</button>';
+  }).join('') + '<button type="button" class="chip-opt chip-custom" data-part="__custom__">+ อื่นๆ</button>';
+  delete container.dataset.selected;
+}
+function setupChipPicker(container, customRow, customInput){
+  container.addEventListener('click', function(e){
+    var chip = e.target.closest('.chip-opt');
+    if(!chip) return;
+    container.querySelectorAll('.chip-opt').forEach(function(c){ c.classList.remove('selected'); });
+    chip.classList.add('selected');
+    container.dataset.selected = chip.dataset.part;
+    if(chip.dataset.part === '__custom__'){ customRow.hidden = false; customInput.focus(); }
+    else customRow.hidden = true;
+  });
+}
+function getChipValue(container, customInput){
+  var sel = container.dataset.selected;
+  if(!sel) return '';
+  if(sel === '__custom__') return customInput.value.trim();
+  return sel;
+}
+function ensurePreset(part){
+  if(part && state.partPresets.indexOf(part) === -1) state.partPresets.push(part);
+}
+
+/* ── new case modal ── */
+var modalNewCase = document.getElementById('modalNewCase');
+var newPartChips = document.getElementById('newPartChips');
+var newPartCustomRow = document.getElementById('newPartCustomRow');
+var newPartCustom = document.getElementById('newPartCustom');
+var newDevice = document.getElementById('newDevice');
+var newNote = document.getElementById('newNote');
+setupChipPicker(newPartChips, newPartCustomRow, newPartCustom);
+
+function openNewCaseModal(){
+  newDevice.value=''; newDevice.classList.remove('invalid');
+  newNote.value='';
+  renderPartChips(newPartChips);
+  newPartCustomRow.hidden = true; newPartCustom.value='';
+  modalNewCase.hidden = false;
+  setTimeout(function(){ newDevice.focus(); }, 50);
+}
+function closeNewCaseModal(){ modalNewCase.hidden = true; }
+document.getElementById('btnNewCase').addEventListener('click', openNewCaseModal);
+document.getElementById('newCancel').addEventListener('click', closeNewCaseModal);
+document.getElementById('newStart').addEventListener('click', function(){
+  var device = newDevice.value.trim();
+  var part = getChipValue(newPartChips, newPartCustom);
+  var ok = true;
+  if(!device){ newDevice.classList.add('invalid'); ok=false; } else newDevice.classList.remove('invalid');
+  if(!part){ newPartChips.querySelectorAll('.chip-opt').forEach(function(c){c.style.borderColor='var(--red)';}); ok=false; }
+  if(!ok) return;
+  ensurePreset(part);
+  createCase(device, part, newNote.value.trim());
+  closeNewCaseModal();
+});
+
+/* ── subtimer modal ── */
+var modalSubtimer = document.getElementById('modalSubtimer');
+var subPartChips = document.getElementById('subPartChips');
+var subPartCustomRow = document.getElementById('subPartCustomRow');
+var subPartCustom = document.getElementById('subPartCustom');
+var subNote = document.getElementById('subNote');
+setupChipPicker(subPartChips, subPartCustomRow, subPartCustom);
+
+function openSubtimerModal(caseId){
+  modalSubtimer.dataset.caseId = caseId;
+  subNote.value='';
+  renderPartChips(subPartChips);
+  subPartCustomRow.hidden = true; subPartCustom.value='';
+  modalSubtimer.hidden = false;
+}
+function closeSubtimerModal(){ modalSubtimer.hidden = true; }
+document.getElementById('subCancel').addEventListener('click', closeSubtimerModal);
+document.getElementById('subStart').addEventListener('click', function(){
+  var part = getChipValue(subPartChips, subPartCustom);
+  if(!part){ subPartChips.querySelectorAll('.chip-opt').forEach(function(c){c.style.borderColor='var(--red)';}); return; }
+  var c = state.cases.find(function(x){ return x.id === modalSubtimer.dataset.caseId; });
+  if(!c) return;
+  ensurePreset(part);
+  addSubtimer(c, part, subNote.value.trim());
+  closeSubtimerModal();
+});
+
+/* ── settings modal ── */
+var modalSettings = document.getElementById('modalSettings');
+function renderPresetList(){
+  document.getElementById('presetList').innerHTML = state.partPresets.map(function(p){
+    return '<span class="preset-chip">'+esc(p)+'<button data-preset="'+esc(p)+'" title="ลบ">×</button></span>';
+  }).join('');
+}
+document.getElementById('btnSettings').addEventListener('click', function(){
+  renderPresetList();
+  modalSettings.hidden = false;
+});
+document.getElementById('settingsClose').addEventListener('click', function(){ modalSettings.hidden = true; });
+document.getElementById('presetList').addEventListener('click', function(e){
+  var btn = e.target.closest('button[data-preset]');
+  if(!btn) return;
+  state.partPresets = state.partPresets.filter(function(p){ return p !== btn.dataset.preset; });
+  save(); renderPresetList();
+});
+document.getElementById('addPresetBtn').addEventListener('click', function(){
+  var input = document.getElementById('newPresetInput');
+  var v = input.value.trim();
+  if(!v) return;
+  ensurePreset(v);
+  input.value='';
+  save(); renderPresetList();
+});
+
+/* ── active list actions (event delegation) ── */
+document.getElementById('activeList').addEventListener('click', function(e){
+  var btn = e.target.closest('[data-action]');
+  if(!btn) return;
+  var cardEl = e.target.closest('.case-card');
+  var c = state.cases.find(function(x){ return x.id === cardEl.dataset.id; });
+  if(!c) return;
+  var action = btn.dataset.action;
+  if(action==='pause') pauseCase(c);
+  else if(action==='resume') resumeCase(c);
+  else if(action==='finish') finishCase(c);
+  else if(action==='cancel') cancelCase(c.id);
+  else if(action==='add-sub') openSubtimerModal(c.id);
+  else if(action.indexOf('sub-')===0){
+    var subEl = e.target.closest('.subtimer');
+    var s = c.subtimers.find(function(x){ return x.id === subEl.dataset.subId; });
+    if(!s) return;
+    if(action==='sub-pause') pauseSub(s);
+    else if(action==='sub-resume') resumeSub(s);
+    else if(action==='sub-finish') finishSub(s);
+    else if(action==='sub-cancel') cancelSub(c, s.id);
+  }
+});
+document.getElementById('historyList').addEventListener('click', function(e){
+  var btn = e.target.closest('[data-action="del-history"]');
+  if(!btn) return;
+  var cardEl = e.target.closest('.hist-card');
+  deleteHistory(cardEl.dataset.id);
+});
+
+/* ── tab switching ── */
+document.querySelectorAll('.tab').forEach(function(tab){
+  tab.addEventListener('click', function(){
+    document.querySelectorAll('.tab').forEach(function(t){ t.classList.remove('active'); });
+    tab.classList.add('active');
+    var v = tab.dataset.view;
+    document.getElementById('viewActive').hidden = v !== 'active';
+    document.getElementById('viewHistory').hidden = v !== 'history';
+    document.getElementById('btnNewCase').hidden = v !== 'active';
+    if(v==='history') renderHistory();
+  });
+});
+
+/* ── CSV export ── */
+function csvCell(v){
+  var s = String(v==null?'':v);
+  if(/[",\n]/.test(s)) return '"'+s.replace(/"/g,'""')+'"';
+  return s;
+}
+function dateStamp(){
+  var d=new Date();
+  return d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0');
+}
+document.getElementById('btnExportCsv').addEventListener('click', function(){
+  var rows = [['วันที่','อุปกรณ์','ชิ้นส่วนหลัก','เวลารวม(นาที)','เริ่ม','จบ','ชิ้นส่วนเสริม','หมายเหตุ']];
+  state.history.forEach(function(c){
+    var subs = c.subtimers.map(function(s){ return s.part+':'+Math.round(elapsedMs(s.segments)/60000)+'น.'; }).join('; ');
+    rows.push([
+      thDate(c.finishedAt), c.device, c.part,
+      Math.round(elapsedMs(c.segments)/60000),
+      thDateTime(c.segments[0].start), thDateTime(c.finishedAt),
+      subs, c.note||''
+    ]);
+  });
+  var csv = rows.map(function(r){ return r.map(csvCell).join(','); }).join('\r\n');
+  var blob = new Blob(['﻿'+csv], {type:'text/csv;charset=utf-8;'});
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement('a');
+  a.href = url; a.download = 'repair-history-'+dateStamp()+'.csv';
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(function(){ URL.revokeObjectURL(url); }, 1000);
+});
+
+/* ── print report ── */
+function buildPrintReport(){
+  var totalMs = 0;
+  state.history.forEach(function(c){ totalMs += elapsedMs(c.segments); });
+  var rows = state.history.map(function(c){
+    var subs = c.subtimers.map(function(s){ return esc(s.part)+' '+fmt(elapsedMs(s.segments)); }).join(', ');
+    return '<tr><td>'+esc(thDate(c.finishedAt))+'</td><td>'+esc(c.device)+'</td><td>'+esc(c.part)+'</td>'+
+      '<td>'+fmt(elapsedMs(c.segments))+'</td><td>'+esc(thTime(c.segments[0].start))+'</td>'+
+      '<td>'+esc(thTime(c.finishedAt))+'</td><td>'+subs+'</td><td>'+esc(c.note||'')+'</td></tr>';
+  }).join('');
+  document.getElementById('printReport').innerHTML =
+    '<h1>รายงานเวลาซ่อม</h1>'+
+    '<p class="print-meta">พิมพ์เมื่อ '+esc(thDateTime(now()))+' · ทั้งหมด '+state.history.length+' งาน · รวมเวลา '+fmt(totalMs)+'</p>'+
+    '<table><thead><tr><th>วันที่</th><th>อุปกรณ์</th><th>ชิ้นส่วนหลัก</th><th>เวลารวม</th>'+
+    '<th>เริ่ม</th><th>จบ</th><th>ชิ้นส่วนเสริม</th><th>หมายเหตุ</th></tr></thead><tbody>'+rows+'</tbody></table>';
+}
+document.getElementById('btnPrintReport').addEventListener('click', function(){
+  buildPrintReport();
+  var origTitle = document.title;
+  document.title = 'รายงานเวลาซ่อม-'+dateStamp();
+  setTimeout(function(){
+    window.print();
+    function restore(){ document.title = origTitle; }
+    if('onafterprint' in window){ window.onafterprint = function(){ restore(); window.onafterprint=null; }; }
+    else setTimeout(restore, 3000);
+  }, 100);
+});
+
+/* ── modal backdrop click-to-close ── */
+[modalNewCase, modalSubtimer, modalSettings].forEach(function(m){
+  m.addEventListener('click', function(e){ if(e.target === m) m.hidden = true; });
+});
+
+/* ── live tick (only re-render when the active tab is visible) ── */
+setInterval(function(){
+  if(!document.getElementById('viewActive').hidden) renderActive();
+}, 1000);
+
+/* ── offline service worker ── */
+if('serviceWorker' in navigator){
+  window.addEventListener('load', function(){
+    navigator.serviceWorker.register('sw.js').catch(function(){});
+  });
+}
+
+render();
+})();
+</script>
+</body>
+</html>
